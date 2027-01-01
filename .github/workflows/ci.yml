@@ -557,7 +557,7 @@ jobs:
       - name: Run the suite
         run: |
           # Top-level spec code shares one `__crystal_main` frame, which has
-          # reached the 8 MB default main stack (see `spec_stack_flags` in the
+          # reached the 8 MB default main stack (see the macOS `spec-build` task in the
           # Rutofile); Linux takes the main stack size from the limit.
           ulimit -s 65536
           ./bin/noir_spec > /tmp/spec-default.log 2>&1 & pid_default=$!
