@@ -33,7 +33,7 @@ graph TD
 
 ## 🛠️ Building and Testing
 
-No local toolchain? Open the repository in [GitHub Codespaces](https://codespaces.new/owasp-noir/noir). The dev container comes with Crystal, the build dependencies and `just`; pick a 4-core machine, then run `just build` and `just test`.
+No local toolchain? Open the repository in [GitHub Codespaces](https://codespaces.new/owasp-noir/noir). The dev container comes with Crystal, the build dependencies and `ruto`; pick a 4-core machine, then run `ruto build` and `ruto test`.
 
 ### Clone and Install Dependencies
 
@@ -44,12 +44,12 @@ cd noir
 shards install
 ```
 
-The commands below come in two forms. Use [`just`](https://github.com/casey/just) if you have it; the plain form does the same thing without it.
+The commands below come in two forms. Use [`ruto`](https://github.com/hahwul/ruto) if you have it; the plain form does the same thing without it.
 
 ### Build
 
 ```bash
-just build        # with just
+ruto build        # with Ruto
 shards build      # without (on Linux add --link-flags=-Wl,--no-export-dynamic)
 # ./bin/noir
 ```
@@ -60,11 +60,11 @@ The whole suite takes a couple of minutes once it is built, and the first build 
 
 **What your change touches**
 
-| You changed | With `just` | Without |
+| You changed | With `ruto` | Without |
 |---|---|---|
 | A tag rule (`src/tagger/rules/*.yml`) | `crystal run scripts/check_tag_rules.cr` | same |
-| One framework's analyzer, fixture or tester | `just test-func-one javascript/hono` | `NOIR_SPEC_DATA_PATH=spec/functional_test/testers/javascript/hono_spec.yml crystal spec spec/functional_test/data_testers_spec.cr` (when the tester is a `.cr` file, `crystal spec` that file instead) |
-| Several frameworks of one language | `just test-func-lang python` | `NOIR_SPEC_DATA_PATH=spec/functional_test/testers/python crystal spec spec/functional_test/data_testers_spec.cr spec/functional_test/testers/python` |
+| One framework's analyzer, fixture or tester | `ruto test-func-one -- javascript/hono` | `NOIR_SPEC_DATA_PATH=spec/functional_test/testers/javascript/hono_spec.yml crystal spec spec/functional_test/data_testers_spec.cr` (when the tester is a `.cr` file, `crystal spec` that file instead) |
+| Several frameworks of one language | `ruto test-func-lang -- python` | `NOIR_SPEC_DATA_PATH=spec/functional_test/testers/python crystal spec spec/functional_test/data_testers_spec.cr spec/functional_test/testers/python` |
 | A detector, tagger, output format or utility | `crystal spec spec/unit_test/tagger/taggers/pii_spec.cr` | same |
 
 The unit spec for a file under `src/` sits at the matching path under `spec/unit_test/`.
@@ -72,7 +72,7 @@ The unit spec for a file under `src/` sits at the matching path under `spec/unit
 If you expect to run tests many times, build the suite once and filter it. Fixtures and `.yml` testers are read when it starts, so only a change under `src/` needs a rebuild.
 
 ```bash
-just spec-build
+ruto spec-build
 ./bin/noir_spec -e "[fixtures/javascript/hono/]"   # that fixture's endpoint counts
 ./bin/noir_spec -e "::/users/:userId"              # the checks for one endpoint
 ./bin/noir_spec -e "PiiTagger"                     # a unit spec, by its describe text
@@ -83,18 +83,18 @@ just spec-build
 **The whole suite**
 
 ```bash
-just test         # with just
+ruto test         # with Ruto
 crystal spec      # without
 ```
 
 ### Lint
 
 ```bash
-just check        # report format and lint problems
-just fix          # fix what can be fixed automatically
+ruto check        # report format and lint problems
+ruto fix          # fix what can be fixed automatically
 ```
 
-Without `just`:
+Without `ruto`:
 
 ```bash
 crystal tool format
@@ -144,14 +144,14 @@ To set up the documentation site locally, follow these steps:
 
 #### Serve the Documentation Site
 
-After installing Hwaro, you can serve the documentation site locally using the following Just task:
+After installing Hwaro, you can serve the documentation site locally using the following Ruto task:
 
 ```sh
-just docs-serve
+ruto docs-serve
 
 # or
 
-just ds
+ruto ds
 ```
 
 This will start a local server, and you can view the documentation by navigating to http://localhost:3000 in your web browser.
@@ -214,7 +214,7 @@ The `team: true` flag is reserved for official Noir maintainers and renders a "T
 ### Preview locally
 
 ```sh
-just docs-serve  # or: just ds
+ruto docs-serve  # or: ruto ds
 ```
 
 Then open http://localhost:3000/blog/ and `http://localhost:3000/authors/<your-slug>/` to see your post and profile.

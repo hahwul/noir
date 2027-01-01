@@ -1,0 +1,198 @@
+# scripts/compile_gate.sh limits concurrent compiles across worktrees.
+# Linux builds disable dynamic exports to avoid overflowing the linker’s
+# symbol version table. The other platforms use the default linker flags.
+
+# @group build
+# @alias b
+# Build noir binary (debug; fast incremental compile, slower runtime).
+build [os:linux, shards]:
+    scripts/compile_gate.sh shards build --link-flags=-Wl,--no-export-dynamic
+
+build [shards]:
+    scripts/compile_gate.sh shards build
+
+# @group build
+# @alias br
+# Build the production binary for releases and benchmarks.
+build-release [os:linux, shards]:
+    scripts/compile_gate.sh shards build --release --no-debug --production --link-flags=-Wl,--no-export-dynamic
+
+build-release [shards]:
+    scripts/compile_gate.sh shards build --release --no-debug --production
+
+# @group build
+# crystal2nix always writes ./shards.nix, so move it into place afterwards.
+nix-update [nix-shell]:
+    nix-shell -p crystal2nix --run crystal2nix
+    mv shards.nix packaging/nix/shards.nix
+
+# @group build
+# Verify packaging/nix/shards.nix still pins exactly what shard.lock resolves.
+nix-check [crystal]:
+    crystal run scripts/check_shards_nix.cr
+
+# @group build
+# Build the Nix package the way `nix profile add github:owasp-noir/noir` does.
+nix-build [nix]:
+    nix build .#default --print-build-logs
+
+# @group build
+# Clean build artifacts (tree-sitter objects, bin/, lib/).
+clean:
+    rm -f src/ext/tree_sitter/runtime/*.o
+    rm -f src/ext/tree_sitter/grammars/*/*.o
+    rm -rf bin/
+    rm -rf lib/
+
+# @group documents
+# @alias ds
+# Serve docs site locally.
+docs-serve [hwaro]:
+    hwaro serve -i docs --base-url="http://localhost:3000"
+
+# @group documents
+# @alias dsup
+# Generate supported technology docs and headline counts from the techs catalog.
+docs-supported [crystal]:
+    crystal run scripts/generate_supported_docs.cr
+
+# @group documents
+# Generate supported docs and serve the site.
+docs-serve-supported: docs-supported docs-serve
+
+# @group documents
+# Regenerate the CLI screenshots in the docs (needs a release binary).
+docs-capture: build-release
+    docs/tools/cli-capture/capture.sh
+
+# @group documents
+# Regenerate the README / overview hero image (needs Chrome + ImageMagick).
+docs-hero: build-release
+    docs/tools/readme-hero/build.sh
+
+# @group documents
+# Check for missing i18n documentation files.
+docs-i18n-check [crystal]:
+    crystal run scripts/check_i18n_docs.cr
+
+# @group documents
+# Install docs dependencies (macOS).
+docs-dependencies [brew]:
+    brew install hahwul/hwaro/hwaro
+
+# @group development
+# Build the pinned Ameba linter into bin/ameba.
+ameba-build [crystal]:
+    mkdir -p bin
+    scripts/compile_gate.sh crystal build lib/ameba/bin/ameba.cr -o bin/ameba
+
+# @group development
+# Auto-format code and fix lint issues.
+fix [crystal]:
+    crystal tool format
+    [ -x bin/ameba ] || ruto ameba-build
+    ./bin/ameba --fix
+
+# @group development
+# Check code format and lint without changes.
+check [crystal]:
+    crystal tool format --check
+    [ -x bin/ameba ] || ruto ameba-build
+    ./bin/ameba
+
+# @group development
+# Build the whole suite as one binary at bin/noir_spec.
+spec-build [os:macos, crystal]:
+    mkdir -p bin
+    scripts/compile_gate.sh crystal build spec/suite.cr -o bin/noir_spec --link-flags=-Wl,-stack_size,0x2000000
+
+spec-build [os:linux, crystal]:
+    mkdir -p bin
+    scripts/compile_gate.sh crystal build spec/suite.cr -o bin/noir_spec --link-flags=-Wl,--no-export-dynamic
+
+spec-build [crystal]:
+    mkdir -p bin
+    scripts/compile_gate.sh crystal build spec/suite.cr -o bin/noir_spec
+
+# @group development
+# Run all tests, as two parallel processes.
+test [bash]: spec-build
+    bash scripts/run_specs.sh
+
+# @group development
+# Re-run the built suite in a randomized example order.
+test-random: spec-build
+    ./bin/noir_spec --order random
+
+# @group development
+# Re-run the suite in one specific order: `ruto test-seed -- 12345`.
+test-seed: spec-build
+    ./bin/noir_spec --order "${1:?Usage: ruto test-seed -- SEED}"
+
+# @group development
+# Run unit tests only.
+test-unit [crystal]:
+    scripts/compile_gate.sh crystal spec spec/unit_test
+
+# @group development
+# Run functional tests only.
+test-func [crystal]:
+    scripts/compile_gate.sh crystal spec spec/functional_test
+
+# @group development
+# Run one functional tester, e.g. `ruto test-func-one -- javascript/hono`.
+test-func-one [bash, crystal]:
+    bash scripts/run_tester.sh "$@"
+
+# @group development
+# Run every functional tester for one language: `ruto test-func-lang -- python`.
+test-func-lang [os:linux, crystal]:
+    NOIR_SPEC_DATA_PATH=spec/functional_test/testers/"${1:?Usage: ruto test-func-lang -- LANG}" scripts/compile_gate.sh crystal spec --link-flags=-Wl,--no-export-dynamic spec/functional_test/data_testers_spec.cr spec/functional_test/testers/"${1:?Usage: ruto test-func-lang -- LANG}"
+
+test-func-lang [crystal]:
+    NOIR_SPEC_DATA_PATH=spec/functional_test/testers/"${1:?Usage: ruto test-func-lang -- LANG}" scripts/compile_gate.sh crystal spec spec/functional_test/data_testers_spec.cr spec/functional_test/testers/"${1:?Usage: ruto test-func-lang -- LANG}"
+
+# @group development
+# @alias vc
+# Check version consistency across all files.
+version-check [crystal]:
+    crystal run scripts/check_version_consistency.cr
+
+# @group development
+# @alias vu
+# Update versions interactively or pass -- X.Y.Z.
+version-update [crystal]:
+    if [ -z "${1:-}" ]; then crystal run scripts/version_update.cr; else crystal run scripts/version_update.cr -- "$1"; fi
+
+# @group development
+# Update the project page. Preview with ruto www-release -- VERSION --dry-run.
+www-release:
+    : "${1:?Usage: ruto www-release -- VERSION [OPTIONS]}"
+    scripts/update_www_release.sh "$@"
+
+# @group development
+# @alias bm
+# Run benchmarks to compare global and local noir binaries on a large mock codebase.
+benchmark [crystal]: build-release
+    crystal run scripts/benchmark.cr
+
+# @group development
+# Score `noir trace` on access-log triage against pinned OSS apps (clones into tmp/agent_bench).
+agent-bench [crystal]: build-release
+    crystal run scripts/agent_bench.cr
+
+# @group development
+# @alias bmf
+# Run full benchmarks with multiple analysis flags (--include=path,techs,callee --ai-context -T).
+benchmark-full [crystal]: build-release
+    crystal run scripts/benchmark.cr -- --include=path,techs,callee --ai-context -T
+
+# @group development
+# Compare code analyzers with pinned repositories' own OpenAPI specs (network; on demand).
+scoreboard [crystal]: build-release
+    scripts/compile_gate.sh crystal run scripts/scoreboard.cr -- --run-scoreboard
+
+# @group development
+# Refresh registered HTTP route tables from the four reference applications.
+runtime-reference [python3]:
+    python3 spec/runtime_reference/generate.py

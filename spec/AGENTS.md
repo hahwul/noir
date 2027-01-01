@@ -20,14 +20,14 @@ spec/
 ### `unit_test/`
 Contains unit tests that verify individual components in isolation. Mirrors the `src/` directory structure.
 
-- **Included in CI**: Yes (`just test` / `just test-unit`)
+- **Included in CI**: Yes (`ruto test` / `ruto test-unit`)
 - **Structure**: `spec/unit_test/{component}/{test_file}_spec.cr`
 - **Examples**: analyzer, detector, output_builder, tagger, etc.
 
 ### `functional_test/`
 Contains functional (integration) tests that verify end-to-end endpoint detection and analysis for each supported language/framework.
 
-- **Included in CI**: Yes (`just test` / `just test-func`)
+- **Included in CI**: Yes (`ruto test` / `ruto test-func`)
 - **Structure**:
   - Fixtures: `spec/functional_test/fixtures/{language}/{framework}/`
   - Testers: `spec/functional_test/testers/{language}/{framework}_spec.cr`
@@ -35,12 +35,12 @@ Contains functional (integration) tests that verify end-to-end endpoint detectio
 ## How to Run Tests
 
 ```bash
-just spec-build        # Build the whole suite as bin/noir_spec
-just test              # spec-build, then run both halves in parallel
-just test-random       # Re-run the built binary in randomized example order
-just test-seed 12345   # Re-run it in one specific order
-just test-unit         # Run unit tests only (compiles just that directory)
-just test-func         # Run functional tests only (compiles just that directory)
+ruto spec-build        # Build the whole suite as bin/noir_spec
+ruto test              # spec-build, then run both halves in parallel
+ruto test-random       # Re-run the built binary in randomized example order
+ruto test-seed -- 12345   # Re-run it in one specific order
+ruto test-unit         # Run unit tests only (compiles just that directory)
+ruto test-func         # Run functional tests only (compiles just that directory)
 ```
 
 `spec/suite.cr` requires `unit_test/**` plus `functional_test/testers/**` and
@@ -66,7 +66,7 @@ Two constraints come with the binary:
 
 `functional` marks every example that drives a real scan over a fixture: the
 examples registered under `spec/functional_test/testers/`. The remaining
-examples are the unit half. `just test` runs the two groups as parallel
+examples are the unit half. `ruto test` runs the two groups as parallel
 processes.
 
 `FunctionalTester` tags what it registers. **A hand-written `describe`,
@@ -114,8 +114,8 @@ to run unit, functional, and both again randomized.
 Don't run the whole suite on every edit. Target the one tester:
 
 ```bash
-just test-func-one javascript/hono    # crystal spec spec/functional_test/testers/javascript/hono_spec.cr
-just test-func-lang python            # every tester under testers/python/
+ruto test-func-one -- javascript/hono    # crystal spec spec/functional_test/testers/javascript/hono_spec.cr
+ruto test-func-lang -- python            # every tester under testers/python/
 ```
 
 Measured on this repo: one tester **~8.5s**, one language directory ~10.5s.
