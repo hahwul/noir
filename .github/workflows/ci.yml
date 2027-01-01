@@ -326,7 +326,7 @@ jobs:
         # cannot masquerade as stale docs.
         run: |
           if ! git diff --quiet -- README.md docs/; then
-            echo "::error::Generated docs are out of date. Run 'just docs-supported' and commit the result."
+            echo "::error::Generated docs are out of date. Run 'ruto docs-supported' and commit the result."
             git --no-pager diff --stat -- README.md docs/
             git --no-pager diff -- README.md docs/
             exit 1
@@ -478,7 +478,7 @@ jobs:
       # file:line in the backtrace when an analyzer raises during a scan, so a
       # raise here names the exception but not where it came from. Spec assertion failures are unaffected, because
       # the spec DSL passes its own file and line. Reproduce such a failure with
-      # `just spec-build`, which keeps debug info on purpose.
+      # `ruto spec-build`, which keeps debug info on purpose.
       - name: Build the spec binary
         id: spec-build
         # `--no-export-dynamic` is load-bearing, not tidiness. Crystal passes
@@ -544,7 +544,7 @@ jobs:
       # would notice.
       #
       # The two tagged halves fence what the tags claim: that each half stands
-      # alone. `just test` runs them as its two parallel processes, so a
+      # alone. `ruto test` runs them as its two parallel processes, so a
       # cross-half dependency has to fail here rather than only on a
       # contributor's machine.
       #
@@ -557,8 +557,8 @@ jobs:
       - name: Run the suite
         run: |
           # Top-level spec code shares one `__crystal_main` frame, which has
-          # reached the 8 MB default main stack (see `spec_stack_flags` in the
-          # justfile); Linux takes the main stack size from the limit.
+          # reached the 8 MB default main stack (see the macOS `spec-build` task in the
+          # Rutofile); Linux takes the main stack size from the limit.
           ulimit -s 65536
           ./bin/noir_spec > /tmp/spec-default.log 2>&1 & pid_default=$!
           ./bin/noir_spec --order random > /tmp/spec-random.log 2>&1 & pid_random=$!
